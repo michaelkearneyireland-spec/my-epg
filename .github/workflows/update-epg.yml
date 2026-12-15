@@ -44,12 +44,15 @@ env:
     Tubi https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/tubi_all.m3u https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/tubi_epg.xml
   # Combined UK playlist (uk.m3u + uk-guide.xml.gz), same format as US_SOURCES.
   # "IPTV-org@uk" takes the UK channels from your main playlist (already checked
-  # and matched to your main guide). Plex UK blocks GitHub's US servers, so
+  # and matched to your main guide). "BBC~…" takes the main BBC channels straight
+  # from iptv-org; they only play from a UK connection, so they aren't checked
+  # (! at the end). Plex UK blocks GitHub's US servers, so
   # it isn't checked; Pluto and Samsung UK are.
   UK_SOURCES: |
     Pluto https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/PlutoTV/gb.xml.gz
     Samsung https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/samsungtvplus_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/gb.xml.gz
     Plex! https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Plex/gb.xml.gz
+    BBC~^(bbc one (london|northern ireland|scotland|wales)|bbc (two|three|four|news|parliament|scotland|alba)|cbbc|cbeebies)( hd)?$! https://raw.githubusercontent.com/iptv-org/iptv/master/streams/uk_bbc.m3u public/guide.xml
     IPTV-org@uk! public/playlist.m3u public/guide.xml
 
 jobs:

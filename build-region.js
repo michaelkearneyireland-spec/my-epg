@@ -1,5 +1,6 @@
 // Builds one combined playlist and guide for a country (US, UK …) from the
 // free streaming services (Pluto TV, Samsung TV Plus, Plex, Roku, Xumo, Tubi …).
+// A label like "BBC~^bbc one" keeps only channels whose name matches that pattern.
 // A label like "IPTV-org@uk" keeps only that playlist's channels whose tvg-id
 // is from that country (e.g. ".uk") and that aren't in a "Service: …" group.
 //
@@ -57,7 +58,7 @@ const NO_INFO = /^(united states|united kingdom|fast tubi|tv & entertainment|ent
 // Used when a service gives no useful group: guess from the channel name
 const NAME_RULES = [
   ['En Español', /español|espanol|latin|en vivo|novel|telemundo|univision|\bcine\b|series? (de|en|gratis)\b|pel[ií]culas|\bpelis?|noticias|deportes|cielo|coraz[oó]n|historias|\b(del|los|las|vas)\b|\bmi (casa|raza)|\bamor\b|\bcanal\b|azteca|venevisi|teleonce|\brcn\b|\blatv\b|tarima|pelimex|esc[aá]ndalos|investigaci[oó]n|naturaleza|cr[ií]menes|concursos|todo familia|delito|emoci[oó]n|[eé]xitos|ideas en|buen viaje|^clic$|comercio|gata salvaje|banda|sure[ñn]o|lucha/],
-  ['UK Channels', /^(bbc (one|two|three|four|alba|uhd|scotland)|channel [45]\b|\bitv\d?\b|s4c|sky arts|challenge$|e4$|more4|film4|dave$|5star|5usa|great! (movies|romance))/],
+  ['UK Channels', /^(bbc (one|two|three|four|alba|uhd|scotland|parliament)|channel [45]\b|\bitv\d?\b|s4c|sky arts|challenge$|e4$|more4|film4|dave$|5star|5usa|great! (movies|romance))/],
   ['Holiday', /christmas|holiday|xmas|yule/],
   ['World', /bangla|tamil|punjab|panjab|iran|afghan|bharat|\bzee\b|starplus|\bmta\d|\bdeen\b|islam|iqra|takbeer|\bnoor\b|ahlulbayt|kalemeh|hellenic|albuk|aathavan|sangat|akaal|kanshi|anand tv|\bder tv|utsav|\bibc\b|channel s$|\batn\b|hala london|kalsan|magnavision|canaf|simaye|alhiwar|eman channel|garshom|brit asia|\bmbc\b|bakthi|panjab/],
   ['Local News', /local now|^very /],
@@ -118,7 +119,7 @@ const norm = s => s.toLowerCase()
   .replace(/\b(hd|sd|fhd|uhd|tv|channel|network|the)\b/g, ' ')
   .replace(/\s+/g, '')
   || s.toLowerCase();
-const prefixOf = label => label.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+const prefixOf = label => label.split(/[@~]/)[0].toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function parse(text) {
   const lines = text.split(/\r?\n/);
@@ -142,13 +143,20 @@ function collect(rawFile, sources) {
   const untested = new Set();
   sources.forEach(([label, file], rank) => {
     if (label.endsWith('!')) { label = label.slice(0, -1); untested.add(label); }
+    let only = null;
+    if (label.includes('~')) { only = new RegExp(label.slice(label.indexOf('~') + 1), 'i'); label = label.slice(0, label.indexOf('~')); }
     let country = null;
     if (label.includes('@')) [label, country] = label.split('@');
     if (!fs.existsSync(file)) { console.log(`${label}: not downloaded, skipped`); return; }
     const p = prefixOf(label);
     let n = 0;
-    for (const b of parse(fs.readFileSync(file, 'utf8'))) {
+    // within one service, list plain HLS (.m3u8) copies before DASH or HEVC ones,
+    // so that when a channel appears twice the more widely playable copy is kept
+    const playability = b => (/\.m3u8(\?|$)/.test(b[b.length - 1]) ? 0 : 1) + (/hevc/i.test(b[0]) ? 2 : 0);
+    const blocks = parse(fs.readFileSync(file, 'utf8')).sort((x, y) => playability(x) - playability(y));
+    for (const b of blocks) {
       const inf = b[0];
+      if (only && !only.test((attr(inf, 'tvg-name') || titleOf(inf)).replace(/\s*\([^)]*\)|\s*\[[^\]]*\]/g, '').trim())) continue;
       if (country) {
         const cid = attr(inf, 'tvg-id').toLowerCase();
         const c = country === 'uk' ? '(uk|gb)' : country;
@@ -223,7 +231,7 @@ async function finish(aliveFile, outFile, guideOut, guideUrl, reportFile, guides
   const perCat = {}, perSrc = {};
   kept.forEach((e, i) => {
     let inf = e.b[0].replace(/\sx-source="[^"]*"/, '');
-    const title = titleOf(inf), clean = title.replace(/\s*\((\d{3,4}[pi]|4K)\)|\s*\[[^\]]*\]/gi, '').trim();
+    const title = titleOf(inf), clean = title.replace(/\s*\((\d{3,4}[pi]|4K|HEVC)\)|\s*\[[^\]]*\]/gi, '').trim();
     if (clean && clean !== title) inf = inf.slice(0, inf.length - title.length) + clean;
     inf = setAttr(inf, 'tvg-chno', String(i + 1));
     if (!attr(inf, 'tvg-name')) inf = setAttr(inf, 'tvg-name', e.name.replace(/"/g, ''));
