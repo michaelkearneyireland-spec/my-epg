@@ -142,11 +142,13 @@ function collect(rawFile, sources) {
   const all = [];
   const untested = new Set();
   sources.forEach(([label, file], rank) => {
-    if (label.endsWith('!')) { label = label.slice(0, -1); untested.add(label); }
+    const skipCheck = label.endsWith('!');
+    if (skipCheck) label = label.slice(0, -1);
     let only = null;
     if (label.includes('~')) { only = new RegExp(label.slice(label.indexOf('~') + 1), 'i'); label = label.slice(0, label.indexOf('~')); }
     let country = null;
     if (label.includes('@')) [label, country] = label.split('@');
+    if (skipCheck) untested.add(label);
     if (!fs.existsSync(file)) { console.log(`${label}: not downloaded, skipped`); return; }
     const p = prefixOf(label);
     let n = 0;
