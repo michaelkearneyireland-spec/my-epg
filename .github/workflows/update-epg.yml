@@ -125,6 +125,9 @@ jobs:
           done <<< "$US_SOURCES"
           node build-us.js collect us/raw.m3u "${pl[@]}"
           node check-streams.js us/raw.m3u us/alive.m3u public/us-dead-channels.txt
+          echo "Dead US streams by service and reason:"
+          awk -F'\t' 'NR>2{split($1,a,"."); r=$3; sub(/ [0-9]+$/,"",r); print a[1]" | "r}' public/us-dead-channels.txt | sort | uniq -c | sort -rn | head -20
+          grep -m3 '^plex' public/us-dead-channels.txt | cut -c1-250 || true
           node build-us.js finish us/alive.m3u public/us.m3u public/us-guide.xml \
             "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/us-guide.xml.gz" \
             public/us-report.txt "${gd[@]}"
