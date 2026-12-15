@@ -52,7 +52,7 @@ env:
     Pluto https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/PlutoTV/gb.xml.gz
     Samsung https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/samsungtvplus_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/gb.xml.gz
     Plex! https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Plex/gb.xml.gz
-    BBC~^(bbc one (london|northern ireland|scotland|wales)|bbc (two|three|four|news|parliament|scotland|alba)|cbbc|cbeebies)( hd)?$! https://raw.githubusercontent.com/iptv-org/iptv/master/streams/uk_bbc.m3u public/guide.xml
+    BBC~^(bbc\sone\s(london|northern\sireland|scotland|wales)|bbc\s(two|three|four|news|parliament|scotland|alba)|cbbc|cbeebies)(\shd)?$! https://raw.githubusercontent.com/iptv-org/iptv/master/streams/uk_bbc.m3u public/guide.xml
     IPTV-org@uk! public/playlist.m3u public/guide.xml
 
 jobs:
