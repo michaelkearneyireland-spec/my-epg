@@ -96,7 +96,16 @@ jobs:
         run: node check-streams.js filtered.m3u public/playlist.m3u public/dead-channels.txt
 
       - name: Build the channel list from your playlist
-        run: node build-channels.js epg feeds.csv channels.generated.xml public/playlist.m3u english.channels.xml
+        run: |
+          # also fetch listings for the BBC channels in the UK list (UK_SOURCES),
+          # which the stream check removes from the main playlist
+          cp public/playlist.m3u channels-input.m3u
+          bbc=$(grep '^ *BBC~' <<< "$UK_SOURCES" | head -1 | awk '{print $2}')
+          if [ -n "$bbc" ] && curl -fsSL --retry 2 -o bbc.m3u "$bbc"; then
+            grep -E '^#EXTINF.*,(BBC (One (London|Northern Ireland|Scotland|Wales)|(Two|Three|Four|News|Parliament|Scotland|Alba))|CBBC|CBeebies)( HD)?( \(|$)' bbc.m3u \
+              | sed 's/$/\nhttp:\/\/example.invalid/' >> channels-input.m3u || true
+          fi
+          node build-channels.js epg feeds.csv channels.generated.xml channels-input.m3u english.channels.xml
 
       - name: Install
         working-directory: epg
