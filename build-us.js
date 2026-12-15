@@ -4,6 +4,9 @@
 // Step 1 – collect every channel, give it one shared category, write a raw playlist:
 //   node build-us.js collect <raw.m3u> <Label=playlist.m3u>...
 // (then run check-streams.js on raw.m3u so dead streams are removed)
+// A label ending in "!" (e.g. "Plex!") marks a service whose streams can't be
+// tested from GitHub (Plex answers mass checks with HTTP 429). Its channels go
+// to <raw.m3u>.untested instead, to be added back after the check.
 // Step 2 – remove duplicates and build the guide:
 //   node build-us.js finish <alive.m3u> <out.m3u> <out-guide.xml> <guide-url> <report.txt> <Label=guide.xml[.gz]>...
 //
@@ -130,7 +133,9 @@ const splitArg = a => { const i = a.indexOf('='); return [a.slice(0, i), a.slice
 // ---------- step 1 ----------
 function collect(rawFile, sources) {
   const all = [];
+  const untested = new Set();
   sources.forEach(([label, file], rank) => {
+    if (label.endsWith('!')) { label = label.slice(0, -1); untested.add(label); }
     if (!fs.existsSync(file)) { console.log(`${label}: not downloaded, skipped`); return; }
     const p = prefixOf(label);
     let n = 0;
@@ -150,7 +155,7 @@ function collect(rawFile, sources) {
     const c = categoryOfGroup(e.group);
     if (c && !catByKey.has(e.key)) catByKey.set(e.key, c);
   }
-  const out = ['#EXTM3U'];
+  const out = ['#EXTM3U'], outUntested = ['#EXTM3U'];
   const counts = {};
   for (const e of all) {
     const cat = catByKey.get(e.key) || categoryOfName(e.name);
@@ -161,9 +166,10 @@ function collect(rawFile, sources) {
     inf = setAttr(inf, 'group-title', cat);
     // remember the service and the duplicate key for step 2
     inf = setAttr(inf, 'x-source', `${e.rank}|${e.label}`);
-    out.push(inf, ...e.b.slice(1));
+    (untested.has(e.label) ? outUntested : out).push(inf, ...e.b.slice(1));
   }
   fs.writeFileSync(rawFile, out.join('\n') + '\n');
+  fs.writeFileSync(rawFile + '.untested', outUntested.join('\n') + '\n');
   console.log(`Collected ${all.length} channels (${new Set(all.map(e => e.key)).size} different names)`);
 }
 

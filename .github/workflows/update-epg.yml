@@ -34,10 +34,11 @@ env:
   # Combined US playlist (us.m3u + us-guide.xml.gz), one service per line:
   # <Label> <playlist address> <guide address>. When a channel is on several
   # services, the copy from the highest line that works (and has listings) is kept.
+  # A label ending in ! is not stream-checked (Plex rate-limits the check).
   US_SOURCES: |
     Pluto https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_us.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/PlutoTV/us.xml.gz
     Samsung https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/samsungtvplus_us.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/us.xml.gz
-    Plex https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_us.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Plex/us.xml.gz
+    Plex! https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_us.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Plex/us.xml.gz
     Roku https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/roku_all.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Roku/all.xml.gz
     Xumo https://raw.githubusercontent.com/BuddyChewChew/xumo-playlist-generator/main/playlists/xumo_playlist.m3u https://raw.githubusercontent.com/BuddyChewChew/xumo-playlist-generator/main/playlists/xumo_epg.xml.gz
     Tubi https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/tubi_all.m3u https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/tubi_epg.xml
@@ -125,9 +126,9 @@ jobs:
           done <<< "$US_SOURCES"
           node build-us.js collect us/raw.m3u "${pl[@]}"
           node check-streams.js us/raw.m3u us/alive.m3u public/us-dead-channels.txt
+          tail -n +2 us/raw.m3u.untested >> us/alive.m3u
           echo "Dead US streams by service and reason:"
-          awk -F'\t' 'NR>2{split($1,a,"."); r=$3; sub(/ [0-9]+$/,"",r); print a[1]" | "r}' public/us-dead-channels.txt | sort | uniq -c | sort -rn | head -20
-          grep -m3 '^plex' public/us-dead-channels.txt | cut -c1-250 || true
+          awk -F'\t' 'NR>2{split($1,a,"."); r=$3; print a[1]" | "r}' public/us-dead-channels.txt | sort | uniq -c | sort -rn | head -20
           node build-us.js finish us/alive.m3u public/us.m3u public/us-guide.xml \
             "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/us-guide.xml.gz" \
             public/us-report.txt "${gd[@]}"
