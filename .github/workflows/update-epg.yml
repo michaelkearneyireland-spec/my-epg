@@ -42,6 +42,15 @@ env:
     Roku https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/roku_all.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Roku/all.xml.gz
     Xumo https://raw.githubusercontent.com/BuddyChewChew/xumo-playlist-generator/main/playlists/xumo_playlist.m3u https://raw.githubusercontent.com/BuddyChewChew/xumo-playlist-generator/main/playlists/xumo_epg.xml.gz
     Tubi https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/tubi_all.m3u https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/tubi_epg.xml
+  # Combined UK playlist (uk.m3u + uk-guide.xml.gz), same format as US_SOURCES.
+  # "IPTV-org@uk" takes the UK channels from your main playlist (already checked
+  # and matched to your main guide). Plex UK blocks GitHub's US servers, so
+  # it isn't checked; Pluto and Samsung UK are.
+  UK_SOURCES: |
+    Pluto https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/PlutoTV/gb.xml.gz
+    Samsung https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/samsungtvplus_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/gb.xml.gz
+    Plex! https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_gb.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Plex/gb.xml.gz
+    IPTV-org@uk! public/playlist.m3u public/guide.xml
 
 jobs:
   build:
@@ -116,28 +125,16 @@ jobs:
 
       - name: Build the combined US playlist and guide (US_SOURCES)
         continue-on-error: true
-        run: |
-          mkdir -p us; pl=(); gd=(); i=0
-          while read -r label purl gurl; do
-            [ -z "$purl" ] && continue
-            i=$((i+1))
-            if curl -fsSL --retry 2 -o "us/p$i.m3u" "$purl"; then pl+=("$label=us/p$i.m3u"); else echo "Could not download $label playlist, skipping it"; fi
-            if curl -fsSL --retry 2 --max-time 600 -o "us/g$i" "$gurl"; then gd+=("$label=us/g$i"); else echo "Could not download $label guide"; fi
-          done <<< "$US_SOURCES"
-          node build-us.js collect us/raw.m3u "${pl[@]}"
-          node check-streams.js us/raw.m3u us/alive.m3u public/us-dead-channels.txt
-          tail -n +2 us/raw.m3u.untested >> us/alive.m3u
-          echo "Dead US streams by service and reason:"
-          awk -F'\t' 'NR>2{split($1,a,"."); r=$3; print a[1]" | "r}' public/us-dead-channels.txt | sort | uniq -c | sort -rn | head -20
-          node build-us.js finish us/alive.m3u public/us.m3u public/us-guide.xml \
-            "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/us-guide.xml.gz" \
-            public/us-report.txt "${gd[@]}"
-          gzip -9 -f public/us-guide.xml
+        run: ./build-region.sh us "$US_SOURCES"
+
+      - name: Build the combined UK playlist and guide (UK_SOURCES)
+        continue-on-error: true
+        run: ./build-region.sh uk "$UK_SOURCES"
 
       - name: Add a simple index page
         run: |
           cp channels.generated.xml public/channels.xml
-          echo '<!doctype html><title>EPG</title><p><a href="guide.xml">guide.xml</a> | <a href="guide.xml.gz">guide.xml.gz</a> | <a href="playlist.m3u">playlist.m3u</a> | <a href="dead-channels.txt">removed as dead</a> | <a href="name-matched.txt">matched by name</a> | <a href="channels.xml">channel list used</a></p><p>US: <a href="us.m3u">us.m3u</a> | <a href="us-guide.xml.gz">us-guide.xml.gz</a> | <a href="us-report.txt">report</a> | <a href="us-dead-channels.txt">removed as dead</a></p>' > public/index.html
+          echo '<!doctype html><title>EPG</title><p><a href="guide.xml">guide.xml</a> | <a href="guide.xml.gz">guide.xml.gz</a> | <a href="playlist.m3u">playlist.m3u</a> | <a href="dead-channels.txt">removed as dead</a> | <a href="name-matched.txt">matched by name</a> | <a href="channels.xml">channel list used</a></p><p>US: <a href="us.m3u">us.m3u</a> | <a href="us-guide.xml.gz">us-guide.xml.gz</a> | <a href="us-report.txt">report</a> | <a href="us-dead-channels.txt">removed as dead</a></p><p>UK: <a href="uk.m3u">uk.m3u</a> | <a href="uk-guide.xml.gz">uk-guide.xml.gz</a> | <a href="uk-report.txt">report</a> | <a href="uk-dead-channels.txt">removed as dead</a></p>' > public/index.html
           ls -lh public
 
       - uses: actions/upload-pages-artifact@v5
