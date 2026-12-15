@@ -1,0 +1,26 @@
+name: Keep nightly build active
+
+# GitHub pauses scheduled workflows in a repository that has had no commits
+# for 60 days. The nightly build never commits anything, so once a month this
+# records the date in keepalive.txt, which counts as activity.
+
+on:
+  schedule:
+    - cron: '17 4 1 * *'   # 04:17 UTC on the 1st of each month
+  workflow_dispatch:       # adds a "Run workflow" button
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record today's date
+        run: |
+          date -u +"Last keep-alive: %Y-%m-%d %H:%M UTC" > keepalive.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add keepalive.txt
+          git commit -m "Monthly keep-alive" && git push
