@@ -31,6 +31,16 @@ env:
     https://github.com/matthuisman/i.mjh.nz/raw/master/SamsungTVPlus/all.xml.gz
     https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz
     https://epgshare01.online/epgshare01/epg_ripper_RAKUTEN1.xml.gz
+  # Combined US playlist (us.m3u + us-guide.xml.gz), one service per line:
+  # <Label> <playlist address> <guide address>. When a channel is on several
+  # services, the copy from the highest line that works (and has listings) is kept.
+  US_SOURCES: |
+    Pluto https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_us.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/PlutoTV/us.xml.gz
+    Samsung https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/samsungtvplus_us.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/us.xml.gz
+    Plex https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_us.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Plex/us.xml.gz
+    Roku https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/roku_all.m3u https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Roku/all.xml.gz
+    Xumo https://raw.githubusercontent.com/BuddyChewChew/xumo-playlist-generator/main/playlists/xumo_playlist.m3u https://raw.githubusercontent.com/BuddyChewChew/xumo-playlist-generator/main/playlists/xumo_epg.xml.gz
+    Tubi https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/tubi_all.m3u https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/tubi_epg.xml
 
 jobs:
   build:
@@ -103,10 +113,27 @@ jobs:
       - name: Match remaining channels to the guide by name
         run: node match-names.js public/guide.xml public/playlist.m3u public/name-matched.txt
 
+      - name: Build the combined US playlist and guide (US_SOURCES)
+        continue-on-error: true
+        run: |
+          mkdir -p us; pl=(); gd=(); i=0
+          while read -r label purl gurl; do
+            [ -z "$purl" ] && continue
+            i=$((i+1))
+            if curl -fsSL --retry 2 -o "us/p$i.m3u" "$purl"; then pl+=("$label=us/p$i.m3u"); else echo "Could not download $label playlist, skipping it"; fi
+            if curl -fsSL --retry 2 --max-time 600 -o "us/g$i" "$gurl"; then gd+=("$label=us/g$i"); else echo "Could not download $label guide"; fi
+          done <<< "$US_SOURCES"
+          node build-us.js collect us/raw.m3u "${pl[@]}"
+          node check-streams.js us/raw.m3u us/alive.m3u public/us-dead-channels.txt
+          node build-us.js finish us/alive.m3u public/us.m3u public/us-guide.xml \
+            "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/us-guide.xml.gz" \
+            public/us-report.txt "${gd[@]}"
+          gzip -9 -f public/us-guide.xml
+
       - name: Add a simple index page
         run: |
           cp channels.generated.xml public/channels.xml
-          echo '<!doctype html><title>EPG</title><p><a href="guide.xml">guide.xml</a> | <a href="guide.xml.gz">guide.xml.gz</a> | <a href="playlist.m3u">playlist.m3u</a> | <a href="dead-channels.txt">removed as dead</a> | <a href="name-matched.txt">matched by name</a> | <a href="channels.xml">channel list used</a></p>' > public/index.html
+          echo '<!doctype html><title>EPG</title><p><a href="guide.xml">guide.xml</a> | <a href="guide.xml.gz">guide.xml.gz</a> | <a href="playlist.m3u">playlist.m3u</a> | <a href="dead-channels.txt">removed as dead</a> | <a href="name-matched.txt">matched by name</a> | <a href="channels.xml">channel list used</a></p><p>US: <a href="us.m3u">us.m3u</a> | <a href="us-guide.xml.gz">us-guide.xml.gz</a> | <a href="us-report.txt">report</a> | <a href="us-dead-channels.txt">removed as dead</a></p>' > public/index.html
           ls -lh public
 
       - uses: actions/upload-pages-artifact@v5
